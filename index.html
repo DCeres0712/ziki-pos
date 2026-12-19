@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZIKI Sari-Sari Store POS & Inventory</title>
+<script src="https://unpkg.com" type="text/javascript"></script>
+<style>
+  * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { margin: 0; background: #f4f6f8; color: #222; padding-bottom: 40px; }
+  header { background: #1a73e8; color: #fff; padding: 14px; text-align: center; font-size: 1.25rem; font-weight: bold; }
+  .tabs { display: flex; background: #fff; border-bottom: 1px solid #ddd; }
+  .tab-btn { flex: 1; padding: 12px; border: none; background: none; font-weight: bold; color: #555; cursor: pointer; border-bottom: 3px solid transparent; }
+  .tab-btn.active { color: #1a73e8; border-bottom-color: #1a73e8; background: #f0f6ff; }
+  .container { max-width: 800px; margin: 15px auto; padding: 0 12px; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .card { background: #fff; border-radius: 8px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  input, select { flex: 1; min-width: 110px; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
+  button { padding: 10px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; }
+  .btn-blue { background: #1a73e8; }
+  .btn-dark { background: #333; }
+  .btn-green { background: #188038; width: 100%; font-size: 1.1rem; padding: 12px; }
+  .btn-red { background: #d93025; padding: 5px 10px; }
+  .btn-yellow { background: #f29900; color: #000; }
+  .btn-recall { background: #f29900; color: #000; width: 100%; font-size: 1rem; padding: 10px; margin-top: 8px; display: none; }
+  .btn-print { background: #1a73e8; color: #fff; width: 100%; font-size: 1rem; padding: 10px; margin-top: 8px; display: none; }
+  .btn-qty { background: #e0e0e0; color: #222; padding: 4px 10px; }
+  .quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .quick-btn { background: #e8f0fe; color: #1967d2; border: 1px solid #c2dbff; padding: 10px 6px; text-align: center; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid #eee; }
+  .totals-box { background: #f8f9fa; padding: 12px; border-radius: 6px; margin-top: 10px; }
+  .total-line { display: flex; justify-content: space-between; font-size: 1.1rem; margin-bottom: 6px; }
+  .grand-total { font-size: 1.35rem; font-weight: bold; color: #1a73e8; border-top: 1px solid #ddd; padding-top: 6px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat-card { background: #fff; padding: 14px; border-radius: 8px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .stat-val { font-size: 1.25rem; font-weight: bold; margin-top: 4px; color: #188038; }
+  #scannerBox { display: none; background: #000; border-radius: 8px; padding: 10px; margin-bottom: 12px; text-align: center; }
+  #reader { width: 100%; max-width: 400px; margin: 0 auto; }
+  #receiptPrint { display: none; }
+  @media print {
+    body * { visibility: hidden; }
+    #receiptPrint, #receiptPrint * { visibility: visible; }
+    #receiptPrint { display: block; position: absolute; left: 0; top: 0; width: 58mm; padding: 2mm; font-family: 'Courier New', monospace; font-size: 12px; color: #000; background: #fff; }
+    .rec-center { text-align: center; }
+    .rec-bold { font-weight: bold; }
+    .rec-line { border-top: 1px dashed #000; margin: 4px 0; }
+    .rec-row { display: flex; justify-content: space-between; margin: 2px 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>ZIKI Sari-Sari Store POS & Inventory</header>
+
+<div class="tabs">
+  <button id="tabBtnPos" class="tab-btn active" onclick="openTab('pos', this)">POS Checkout</button>
+  <button id="tabBtnInv" class="tab-btn" onclick="openTab('inventory', this)">Inventory</button>
+  <button id="tabBtnRep" class="tab-btn" onclick="openTab('reports', this)">Reports & Utang</button>
+</div>
+
+<div class="container">
+  <div id="scannerBox">
+    <div id="reader"></div>
+    <button class="btn-red" style="margin-top:8px;" onclick="stopScanner()">Close Camera</button>
+  </div>
+
+  <div id="pos" class="section active">
+    <div class="card">
+      <div class="row">
+        <input type="text" id="posScan" placeholder="Scan or type Barcode / Name..." oninput="searchPos()" onkeydown="if(event.key==='Enter') addScanned()">
+        <button class="btn-dark" onclick="startScanner('pos')">Scan Cam</button>
+        <button class="btn-blue" onclick="addScanned()">Add</button>
+      </div>
+      <div id="searchSuggestions" style="margin-bottom:8px;"></div>
+      <div style="font-size:0.85rem; color:#666; margin-bottom:6px;">Quick-Pick Items:</div>
+      <div class="quick-grid" id="quickPickGrid"></div>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr></thead>
+        <tbody id="cartBody"></tbody>
+      </table>
+      <div class="totals-box">
+        <div class="total-line grand-total"><span>TOTAL DUE:</span><span id="lblGrandTotal">₱0.00</span></div>
+        <div class="row" style="margin-top:10px;">
+          <select id="payMode" onchange="togglePay()">
+            <option value="Cash">Cash</option>
+            <option value="GCash / Maya">GCash / Maya</option>
+            <option value="Utang">Utang (Credit)</option>
+          </select>
+          <input type="number" id="cashInput" placeholder="Cash Paid (₱)" oninput="calcChange()">
+          <input type="text" id="customerInput" placeholder="Customer Name / Ref #" style="display:none;">
+        </div>
+        <div class="total-line" id="changeRow"><span>CHANGE:</span><span id="lblChange" style="font-weight:bold; color:#188038;">₱0.00</span></div>
+      </div>
+      <button class="btn-green" style="margin-top:10px;" onclick="completeSale()">Complete Sale</button>
+      <button id="btnPrintLast" class="btn-print" onclick="printLastReceipt()">Reprint Last Receipt (58mm)</button>
+      <button id="btnRecall" class="btn-recall" onclick="recallLastSale()">Recall / Edit Last Sale (Undo)</button>
+    </div>
+  </div>
+
+  <div id="inventory" class="section">
+    <div class="stats-grid">
+      <div class="stat-card"><div>Total Stock Capital (Puhunan)</div><div class="stat-val" id="invTotalCapital" style="color:#1a73e8;">₱0.00</div></div>
+      <div class="stat-card"><div>Total Retail Value</div><div class="stat-val" id="invTotalRetail">₱0.00</div></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Add / Update Product</h3>
+      <div class="row">
+        <input type="text" id="invCode" placeholder="Barcode / Code (e.g. Q1)">
+        <button class="btn-dark" onclick="startScanner('inv')">Scan Cam</button>
+        <input type="text" id="invName" placeholder="Item Name (e.g. Egg 1pc)">
+      </div>
+      <div class="row">
+        <input type="number" id="invCost" placeholder="Cost / Puhunan (₱)">
+        <input type="number" id="invPrice" placeholder="Selling Price (₱)">
+      </div>
+      <div class="row">
+        <input type="number" id="invStock" placeholder="Stock Qty">
+        <input type="number" id="invMin" placeholder="Low Stock Alert" value="5">
+      </div>
+      <div class="row" style="align-items:center;">
+        <label><input type="checkbox" id="invQuick" style="min-width:auto;"> Show in Quick-Pick</label>
+        <button class="btn-blue" onclick="saveProduct()">Save Product</button>
+      </div>
+    </div>
+    <div class="card">
+      <input type="text" id="invFilter" placeholder="Search inventory..." oninput="renderInventory()" style="width:100%; margin-bottom:10px;">
+      <table>
+        <thead><tr><th>Code</th><th>Item</th><th>Cost</th><th>Price</th><th>Stock</th><th>Total Cost</th><th>Action</th></tr></thead>
+        <tbody id="invBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="reports" class="section">
+    <div class="stats-grid">
+      <div class="stat-card"><div>Today Sales</div><div class="stat-val" id="statSales">₱0.00</div></div>
+      <div class="stat-card"><div>Today Cost Sold</div><div class="stat-val" id="statCostSold" style="color:#555;">₱0.00</div></div>
+      <div class="stat-card"><div>Today Profit</div><div class="stat-val" id="statProfit">₱0.00</div></div>
+      <div class="stat-card"><div>Total Stock Capital</div><div class="stat-val" id="statCapital" style="color:#1a73e8;">₱0.00</div></div>
+      <div class="stat-card"><div>Unpaid Utang</div><div class="stat-val" id="statUtang" style="color:#d93025;">₱0.00</div></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Today's Sales History (Print / Recall)</h3>
+      <table>
+        <thead><tr><th>OR #</th><th>Items</th><th>Mode</th><th>Total</th><th>Action</th></tr></thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Unpaid Utang List</h3>
+      <table>
+        <thead><tr><th>Date</th><th>Customer</th><th>Amount</th><th>Action</th></tr></thead>
+        <tbody id="utangBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;">Backup & Restore</h3>
+      <div class="row">
+        <button class="btn-blue" onclick="exportData()">Download Backup</button>
+        <button class="btn-yellow" onclick="document.getElementById('impFile').click()">Restore Backup</button>
+        <input type="file" id="impFile" accept=".json" style="display:none;" onchange="importData(event)">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="receiptPrint"></div>
+<script src="app.js"></script>
+</body>
+</html>
