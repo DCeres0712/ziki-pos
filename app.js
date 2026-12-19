@@ -35,85 +35,49 @@ function openTab(id, btn) {
 }
 
 function startScanner(target) {
- var videoStream = null;
-var scanInterval = null;
-
-function startScanner(target) {
-  scanTarget = target;
-  var box = document.getElementById('scannerBox');
-  var reader = document.getElementById('reader');
-  box.style.display = 'block';
-  reader.innerHTML = '<video id="camVideo" style="width:100%; border-radius:6px;" autoplay playsinline></video>';
-
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert('Camera not supported on this browser. Please use Google Chrome on Android or Safari on iPhone.');
-    stopScanner();
+  if (typeof Html5Qrcode === 'undefined') {
+    alert('Scanner library requires internet on first load. Please check your connection.');
     return;
   }
-
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-    .then(function(stream) {
-      videoStream = stream;
-      var video = document.getElementById('camVideo');
-      video.srcObject = stream;
-
-      if ('BarcodeDetector' in window) {
-        var detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'] });
-        scanInterval = setInterval(function() {
-          if (video.readyState === video.HAVE_ENOUGH_DATA) {
-            detector.detect(video).then(function(barcodes) {
-              if (barcodes.length > 0) {
-                var code = barcodes[0].rawValue;
-                stopScanner();
-                handleScannedCode(code);
-              }
-            }).catch(function() {});
-          }
-        }, 400);
-      } else {
-        alert('Live auto-scan is only supported in Chrome on Android. On iPhone, please type the barcode manually.');
-      }
-    })
-    .catch(function(err) {
-      alert('Camera permission denied or unavailable. Please allow camera access in your browser settings.');
-      stopScanner();
-    });
-}
-
-function handleScannedCode(decodedText) {
-  if (scanTarget === 'pos') {
-    document.getElementById('posScan').value = decodedText;
-    addScanned();
-  } else if (scanTarget === 'inv') {
-    document.getElementById('invCode').value = decodedText;
-    var ex = inventory.find(function(i) { return i.code === decodedText; });
-    if (ex) {
-      document.getElementById('invName').value = ex.name;
-      document.getElementById('invCost').value = ex.cost;
-      document.getElementById('invPrice').value = ex.price;
-      document.getElementById('invStock').value = ex.stock;
-      document.getElementById('invMin').value = ex.min;
-      document.getElementById('invQuick').checked = ex.quick;
-      alert('Existing item found! You can update its stock or price.');
-    } else {
-      document.getElementById('invName').focus();
-    }
+  scanTarget = target;
+  document.getElementById('scannerBox').style.display = 'block';
+  if (!html5QrCode) {
+    html5QrCode = new Html5Qrcode('reader');
   }
+  html5QrCode.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 250, height: 150 } },
+    function(decodedText) {
+      stopScanner();
+      if (scanTarget === 'pos') {
+        document.getElementById('posScan').value = decodedText;
+        addScanned();
+      } else if (scanTarget === 'inv') {
+        document.getElementById('invCode').value = decodedText;
+        var ex = inventory.find(function(i) { return i.code === decodedText; });
+        if (ex) {
+          document.getElementById('invName').value = ex.name;
+          document.getElementById('invCost').value = ex.cost;
+          document.getElementById('invPrice').value = ex.price;
+          document.getElementById('invStock').value = ex.stock;
+          document.getElementById('invMin').value = ex.min;
+          document.getElementById('invQuick').checked = ex.quick;
+          alert('Existing item found! You can update its stock or price.');
+        } else {
+          document.getElementById('invName').focus();
+        }
+      }
+    },
+    function(errorMessage) { }
+  ).catch(function(err) {
+    alert('Camera access failed. Note: Phone browsers require HTTPS (or a hosted link) to use the rear camera.');
+    document.getElementById('scannerBox').style.display = 'none';
+  });
 }
 
 function stopScanner() {
-  if (scanInterval) {
-    clearInterval(scanInterval);
-    scanInterval = null;
-  }
-  if (videoStream) {
-    videoStream.getTracks().forEach(function(track) { track.stop(); });
-    videoStream = null;
-  }
-  document.getElementById('reader').innerHTML = '';
   document.getElementById('scannerBox').style.display = 'none';
-}
-
+  if (html5QrCode && html5QrCode.isScanning) {
     html5QrCode.stop().catch(function(err) { });
   }
 }
