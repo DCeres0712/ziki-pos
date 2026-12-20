@@ -4,7 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ZIKI Store POS</title>
-<style>
+<style>:
+    #recArea { display: none; }
+  @media print {
+    body * { visibility: hidden; }
+    #recArea, #recArea * { visibility: visible; }
+    #recArea { display: block; position: absolute; left: 0; top: 0; width: 58mm; font-family: 'Courier New', monospace; font-size: 12px; color: #000; }
+    .r-c { text-align: center; }
+    .r-b { font-weight: bold; }
+    .r-line { border-top: 1px dashed #000; margin: 4px 0; }
+    .r-row { display: flex; justify-content: space-between; }
+  }
   body { font-family: Arial; margin: 0; background: #f4f6f8; }
   header { background: #1a73e8; color: #ffffff; padding: 14px; text-align: center; font-weight: bold; }
 .tabs { display: flex; background: #ffffff; }
@@ -53,6 +63,7 @@
       </div>
       <div id="chgLbl" style="font-weight:bold; margin-bottom:10px;">CHANGE: ₱0.00</div>
       <button class="green" onclick="doneSale()">Complete Sale</button>
+            <button id="prtBtn" style="width:100%; margin-top:8px; display:none;" onclick="printLast()">Print Last Receipt (58mm)</button>
       <button id="recBtn" class="yellow" style="width:100%; margin-top:8px; display:none;" onclick="recallLast()">Recall Last Sale</button>
     </div>
   </div>
@@ -90,6 +101,7 @@
     </div>
   </div>
 </div>
-<script src="app.js?v=7"></script>
+<div id="recArea"></div>
+<script src="app.js?v=9"></script>
 </body>
 </html>
