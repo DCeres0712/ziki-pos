@@ -39,6 +39,20 @@ function pushCloud() {
   });
 }
 
+function pushCloud() {
+  document.getElementById('syncStatus').textContent = '(Syncing...)';
+  fetch(CLOUD_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ inventory: inventory, sales: sales, utang: utang })
+  }).then(function() {
+    document.getElementById('syncStatus').textContent = '(Synced)';
+  }).catch(function() {
+    document.getElementById('syncStatus').textContent = '(Offline)';
+  });
+}
+
 function syncCloud() {
   document.getElementById('syncStatus').textContent = '(Loading...)';
   fetch(CLOUD_URL)
@@ -57,6 +71,7 @@ function syncCloud() {
       document.getElementById('syncStatus').textContent = '(Offline)';
     });
 }
+
 
 function prune90Days() {
   var cut = new Date();
