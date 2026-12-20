@@ -11,6 +11,70 @@ var sales = JSON.parse(localStorage.getItem('ziki_sales')) || new Array();
 var utang = JSON.parse(localStorage.getItem('ziki_utang')) || new Array();
 var cart = new Array();
 var lastId = null;
+function printReceipt(id) {
+  var s = sales.find(function(x) { return x.id === id; });
+  var u = utang.find(function(x) { return x.id === id; });
+  if (!s && !u) return;
+
+  var rec = document.getElementById('recArea');
+  rec.innerHTML = '';
+
+  function line(txt, center, bold) {
+    var d = document.createElement('div');
+    if (center) d.className = 'r-c';
+    if (bold) d.className += ' r-b';
+    d.textContent = txt;
+    rec.appendChild(d);
+  }
+  function row(l, r, bold) {
+    var d = document.createElement('div');
+    d.className = 'r-row' + (bold ? ' r-b' : '');
+    var s1 = document.createElement('span'); s1.textContent = l;
+    var s2 = document.createElement('span'); s2.textContent = r;
+    d.appendChild(s1); d.appendChild(s2);
+    rec.appendChild(d);
+  }
+  function dash() {
+    var d = document.createElement('div');
+    d.className = 'r-line';
+    rec.appendChild(d);
+  }
+
+  line('ZIKI SARI-SARI STORE', true, true);
+  line('Official Store Receipt', true, false);
+  dash();
+
+  if (s) {
+    line('Ref: ' + s.id, false, false);
+    line('Date: ' + s.date + ' ' + (s.time || ''), false, false);
+    line('Mode: ' + s.mode, false, false);
+    if (s.customer) line('Cust: ' + s.customer, false, false);
+    dash();
+    if (s.items) {
+      s.items.forEach(function(it) {
+        line(it.name, false, false);
+        row('  ' + it.qty + ' x ₱' + Number(it.price).toFixed(2), '₱' + (it.qty * Number(it.price)).toFixed(2), false);
+      });
+    }
+    dash();
+    row('TOTAL:', '₱' + Number(s.total).toFixed(2), true);
+  } else if (u) {
+    line('Ref: ' + u.id + ' (UTANG)', false, false);
+    line('Date: ' + u.date, false, false);
+    line('Cust: ' + u.customer, false, false);
+    dash();
+    row('ORIGINAL TOTAL:', '₱' + Number(u.originalTotal).toFixed(2), false);
+    row('REMAINING BAL:', '₱' + Number(u.amount).toFixed(2), true);
+  }
+
+  dash();
+  line('Salamat po sa pagbili!', true, false);
+  window.print();
+}
+
+function printLast() {
+  if (lastId) printReceipt(lastId);
+}
 
 function todayStr() {
   var d = new Date();
@@ -248,6 +312,7 @@ function doneSale() {
   var rb = document.getElementById('recBtn');
   rb.style.display = 'block';
   rb.textContent = 'Recall / Edit Last Sale (' + id + ')';
+  document.getElementById('prtBtn').style.display = 'block';
 
   cart = new Array();
   document.getElementById('cashIn').value = '';
@@ -431,6 +496,12 @@ r.insertCell(1).textContent = s.items ? s.items.map(function(i) { return i.qty +
 r.insertCell(2).textContent = s.mode + (s.customer ? ' - ' + s.customer : '');
 r.insertCell(3).textContent = '₱' + Number(s.total).toFixed(2);
 var ac = r.insertCell(4);
+      var bp = document.createElement('button');
+    bp.textContent = 'Print';
+    bp.style.padding = '4px 8px';
+    bp.style.marginRight = '4px';
+    bp.onclick = function() { printReceipt(s.id); };
+    ac.appendChild(bp);
 if (String(s.id).indexOf('OR-') === 0) {
 var br = document.createElement('button');
 br.className = 'yellow';
