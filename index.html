@@ -47,9 +47,9 @@
       <table><thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr></thead><tbody id="cartBody"></tbody></table>
       <h3 id="totLbl">TOTAL: ₱0.00</h3>
       <div class="row">
-        <select id="payMode" onchange="togPay()"><option value="Cash">Cash</option><option value="GCash">GCash</option><option value="Utang">Utang</option></select>
-        <input type="number" id="cashIn" placeholder="Cash Paid" oninput="calcChg()">
-        <input id="custIn" placeholder="Customer Name" style="display:none;">
+       <select id="payMode" onchange="togPay()"><option value="Cash">Cash</option><option value="GCash">GCash</option><option value="Utang">Utang</option></select>
+<input type="number" id="cashIn" placeholder="Cash / Downpayment" oninput="calcChg()">
+<input id="custIn" placeholder="Customer Name" style="display:none;">
       </div>
       <div id="chgLbl" style="font-weight:bold; margin-bottom:10px;">CHANGE: ₱0.00</div>
       <button class="green" onclick="doneSale()">Complete Sale</button>
