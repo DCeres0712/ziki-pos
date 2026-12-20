@@ -263,8 +263,8 @@ function recallLast() {
 
 function recallById(id) {
   var s = sales.find(function(x) { return x.id === id; });
-var u = utang.find(function(x) { return x.id === id; });
-if (!s && !u) return;
+  var u = utang.find(function(x) { return x.id === id; });
+  if (!s && !u) return;
 if (!confirm('Recall sale ' + id + '? This removes it from Reports, restores stock, and puts items back in Cart.')) return;
 sales = sales.filter(function(x) { return x.id !== id && x.id !== (id + '-DP'); });
 utang = utang.filter(function(x) { return x.id !== id; });
@@ -322,9 +322,9 @@ if (newBal <= 0.009) {
 u.amount = 0;
 u.status = 'PAID';
 u.paidDate = d;
-alert('Full balance paid! ₱' + payAmt.toFixed(2) + ' added to today's Sales.');
+alert('Full balance paid! ₱' + payAmt.toFixed(2) + ' added to today Sales.');
 } else {
-alert('Partial payment of ₱' + payAmt.toFixed(2) + ' added to today's Sales.\nRemaining Utang Balance: ₱' + newBal.toFixed(2));
+alert('Partial payment of ₱' + payAmt.toFixed(2) + ' added to today Sales.\nRemaining Utang Balance: ₱' + newBal.toFixed(2));
 }
 saveLocal();
 pushCloud();
