@@ -1,4 +1,4 @@
-var CLOUD_URL = "https://google.com";
+var CLOUD_URL = "https://script.google.com/macros/library/d/1pXxPKupJC0svDy3r4fZDUZpGrJnQPSALNL1_xtQfZ3Gir06GpPxI3LS6/3";
 
 var defaultInv = new Array(
   { code: 'Q1', name: 'Egg (1 pc)', cost: 7, price: 9, stock: 60, min: 12, quick: true },
@@ -107,22 +107,40 @@ function pushCloud() {
 
 function syncCloud() {
   document.getElementById('syncStatus').textContent = '(Loading...)';
-  fetch(CLOUD_URL)
-    .then(function(r) { return r.json(); })
+  fetch(CLOUD_URL, {
+    method: 'GET',
+    redirect: 'follow'
+  })
+    .then(function(r) {
+      if (!r.ok) throw new Error('Network error');
+      return r.json();
+    })
     .then(function(d) {
       if (d.inventory && d.inventory.length > 0) inventory = d.inventory;
-      if (d.sales) sales = d.sales;
-      if (d.utang) utang = d.utang;
+      if (d.sales) {
+        sales = d.sales.map(function(s) {
+          if (s.date && String(s.date).indexOf('T') !== -1) s.date = String(s.date).slice(0, 10);
+          return s;
+        });
+      }
+      if (d.utang) {
+        utang = d.utang.map(function(u) {
+          if (u.date && String(u.date).indexOf('T') !== -1) u.date = String(u.date).slice(0, 10);
+          if (u.paidDate && String(u.paidDate).indexOf('T') !== -1) u.paidDate = String(u.paidDate).slice(0, 10);
+          return u;
+        });
+      }
       prune90Days();
       saveLocal();
       renderQuick();
       renderInv();
       renderRep();
       document.getElementById('syncStatus').textContent = '(Synced)';
-    }).catch(function() {
+    }).catch(function(err) {
       document.getElementById('syncStatus').textContent = '(Offline)';
     });
 }
+
 
 function prune90Days() {
   var cut = new Date();
