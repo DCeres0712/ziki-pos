@@ -1,4 +1,4 @@
-var CLOUD_URL = "https://google.com";
+var CLOUD_URL = "https://script.google.com/macros/s/AKfycbzFOHQowy7z62AwM6htH1mK6OFtRA34s_LZdKVf5mzoP5cZBR-Ieg_v1lU6f9ZzvcaO/exec";
 
 var defaultInv = new Array(
   { code: 'Q1', name: 'Egg (1 pc)', cost: 7, price: 9, stock: 60, min: 12, quick: true },
