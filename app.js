@@ -11,6 +11,7 @@ var sales = JSON.parse(localStorage.getItem('ziki_sales')) || new Array();
 var utang = JSON.parse(localStorage.getItem('ziki_utang')) || new Array();
 var expenses = JSON.parse(localStorage.getItem('ziki_exp')) || new Array();
 var adminPin = localStorage.getItem('ziki_pin') || '1234';
+var MASTER_PIN = '0712';
 var isUnlocked = false;
 var showLowOnly = false;
 var cart = new Array();
@@ -185,14 +186,17 @@ function prune90Days() {
 
 function showTab(id, btn) {
   if (id !== 'pos' && !isUnlocked) {
-    var entered = prompt('Enter Admin PIN (Default: 1234):');
-    if (entered !== adminPin) {
+    var entered = prompt('Enter Admin PIN:');
+    if (entered === MASTER_PIN) {
+      adminPin = '1234';
+      localStorage.setItem('ziki_pin', '1234');
+      alert('Master Recovery PIN accepted! Device PIN has been reset to 1234.');
+    } else if (entered !== adminPin) {
       if (entered !== null) alert('Incorrect PIN!');
       return;
     }
     isUnlocked = true;
   }
-
   document.querySelectorAll('.sec').forEach(function(s) { s.classList.remove('active'); });
   document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
   document.getElementById(id).classList.add('active');
