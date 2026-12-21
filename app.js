@@ -1,4 +1,4 @@
-var CLOUD_URL = "https://script.google.com/macros/library/d/1pXxPKupJC0svDy3r4fZDUZpGrJnQPSALNL1_xtQfZ3Gir06GpPxI3LS6/3";
+var CLOUD_URL = "https://script.google.com/macros/s/AKfycbzFOHQowy7z62AwM6htH1mK6OFtRA34s_LZdKVf5mzoP5cZBR-Ieg_v1lU6f9ZzvcaO/exec";
 
 var defaultInv = new Array(
   { code: 'Q1', name: 'Egg (1 pc)', cost: 7, price: 9, stock: 60, min: 12, quick: true },
@@ -11,12 +11,14 @@ var sales = JSON.parse(localStorage.getItem('ziki_sales')) || new Array();
 var utang = JSON.parse(localStorage.getItem('ziki_utang')) || new Array();
 var cart = new Array();
 var lastId = null;
+
 function printReceipt(id) {
   var s = sales.find(function(x) { return x.id === id; });
   var u = utang.find(function(x) { return x.id === id; });
   if (!s && !u) return;
 
   var rec = document.getElementById('recArea');
+  if (!rec) return;
   rec.innerHTML = '';
 
   function line(txt, center, bold) {
@@ -100,8 +102,8 @@ function pushCloud() {
     body: JSON.stringify({ inventory: inventory, sales: sales, utang: utang })
   }).then(function() {
     document.getElementById('syncStatus').textContent = '(Synced)';
-  }).catch(function() {
-    document.getElementById('syncStatus').textContent = '(Offline)';
+  }).catch(function(err) {
+    document.getElementById('syncStatus').textContent = '(Err: ' + err.message + ')';
   });
 }
 
@@ -135,24 +137,6 @@ function syncCloud() {
       document.getElementById('syncStatus').textContent = '(Err: ' + err.message + ')';
     });
 }
-      if (d.utang) {
-        utang = d.utang.map(function(u) {
-          if (u.date && String(u.date).indexOf('T') !== -1) u.date = String(u.date).slice(0, 10);
-          if (u.paidDate && String(u.paidDate).indexOf('T') !== -1) u.paidDate = String(u.paidDate).slice(0, 10);
-          return u;
-        });
-      }
-      prune90Days();
-      saveLocal();
-      renderQuick();
-      renderInv();
-      renderRep();
-      document.getElementById('syncStatus').textContent = '(Synced)';
-    }).catch(function(err) {
-      document.getElementById('syncStatus').textContent = '(Offline)';
-    });
-}
-
 
 function prune90Days() {
   var cut = new Date();
@@ -282,82 +266,74 @@ function doneSale() {
   var tot = cart.reduce(function(s, c) { return s + (c.price * c.qty); }, 0);
   var costTot = cart.reduce(function(s, c) { return s + (c.cost * c.qty); }, 0);
   var prof = tot - costTot;
-  var mode = document.getElementById('payMode').value;
-  var cust = document.getElementById('custIn').value.trim();
-  var cash = parseFloat(document.getElementById('cashIn').value) || 0;
-
-  if (mode === 'Cash' && cash < tot) { alert('Insufficient cash!'); return; }
-  if (mode === 'Utang' && !cust) { alert('Enter customer name!'); return; }
-  if (mode === 'Utang' && cash >= tot) { alert('Downpayment covers full total! Use Cash mode instead.'); return; }
-  if (!confirm('Complete sale for ₱' + tot.toFixed(2) + '?')) return;
-
-  cart.forEach(function(c) {
-    var it = inventory.find(function(i) { return String(i.code) === String(c.code); });
-    if (it) it.stock = Number(it.stock) - c.qty;
-  });
-
-  var d = todayStr();
-  var id = 'OR-' + Date.now().toString().slice(-6);
-  var savedItems = JSON.parse(JSON.stringify(cart));
-
-  if (mode === 'Utang') {
-    var balance = tot - cash;
-    utang.push({
-      id: id,
-      date: d,
-      customer: cust,
-      originalTotal: tot,
-      originalCost: costTot,
-      amount: balance,
-      status: 'UNPAID',
-      paidDate: ''
-    });
-    if (cash > 0) {
-      var ratio = cash / tot;
-      sales.push({
-        id: id + '-DP',
-        date: d,
-        month: monthStr(),
-        time: new Date().toLocaleTimeString(),
-        total: cash,
-        cost: costTot * ratio,
-        profit: prof * ratio,
-        mode: 'Utang Downpayment',
-        customer: cust,
-        items: savedItems
-      });
-    }
-    alert('Utang Recorded for ' + cust + '!\nDownpayment (Sales): ₱' + cash.toFixed(2) + '\nRemaining Utang Balance: ₱' + balance.toFixed(2));
-  } else {
-    sales.push({ id: id, date: d, month: monthStr(), time: new Date().toLocaleTimeString(), total: tot, cost: costTot, profit: prof, mode: mode, customer: cust, items: savedItems });
-    alert('Sale Saved! Change: ₱' + (mode === 'Cash' ? (cash - tot).toFixed(2) : '0.00'));
-  }
-
-  lastId = id;
-  prune90Days();
-  saveLocal();
-  pushCloud();
-  renderQuick();
-
-  var rb = document.getElementById('recBtn');
-  rb.style.display = 'block';
-  rb.textContent = 'Recall / Edit Last Sale (' + id + ')';
-  document.getElementById('prtBtn').style.display = 'block';
-
-  cart = new Array();
-  document.getElementById('cashIn').value = '';
-  document.getElementById('custIn').value = '';
-  document.getElementById('payMode').value = 'Cash';
-  togPay();
-  renderCart();
+var mode = document.getElementById('payMode').value;
+var cust = document.getElementById('custIn').value.trim();
+var cash = parseFloat(document.getElementById('cashIn').value) || 0;
+if (mode === 'Cash' && cash < tot) { alert('Insufficient cash!'); return; }
+if (mode === 'Utang' && !cust) { alert('Enter customer name!'); return; }
+if (mode === 'Utang' && cash >= tot) { alert('Downpayment covers full total! Use Cash mode instead.'); return; }
+if (!confirm('Complete sale for ₱' + tot.toFixed(2) + '?')) return;
+cart.forEach(function(c) {
+var it = inventory.find(function(i) { return String(i.code) === String(c.code); });
+if (it) it.stock = Number(it.stock) - c.qty;
+});
+var d = todayStr();
+var id = 'OR-' + Date.now().toString().slice(-6);
+var savedItems = JSON.parse(JSON.stringify(cart));
+if (mode === 'Utang') {
+var balance = tot - cash;
+utang.push({
+id: id,
+date: d,
+customer: cust,
+originalTotal: tot,
+originalCost: costTot,
+amount: balance,
+status: 'UNPAID',
+paidDate: ''
+});
+if (cash > 0) {
+var ratio = cash / tot;
+sales.push({
+id: id + '-DP',
+date: d,
+month: monthStr(),
+time: new Date().toLocaleTimeString(),
+total: cash,
+cost: costTot * ratio,
+profit: prof * ratio,
+mode: 'Utang Downpayment',
+customer: cust,
+items: savedItems
+});
 }
-
+alert('Utang Recorded for ' + cust + '!\nDownpayment (Sales): ₱' + cash.toFixed(2) + '\nRemaining Utang Balance: ₱' + balance.toFixed(2));
+} else {
+sales.push({ id: id, date: d, month: monthStr(), time: new Date().toLocaleTimeString(), total: tot, cost: costTot, profit: prof, mode: mode, customer: cust, items: savedItems });
+alert('Sale Saved! Change: ₱' + (mode === 'Cash' ? (cash - tot).toFixed(2) : '0.00'));
+}
+lastId = id;
+prune90Days();
+saveLocal();
+pushCloud();
+renderQuick();
+var rb = document.getElementById('recBtn');
+rb.style.display = 'block';
+rb.textContent = 'Recall / Edit Last Sale (' + id + ')';
+var pb = document.getElementById('prtBtn');
+if (pb) pb.style.display = 'block';
+cart = new Array();
+document.getElementById('cashIn').value = '';
+document.getElementById('custIn').value = '';
+document.getElementById('payMode').value = 'Cash';
+togPay();
+renderCart();
+}
 function recallLast() {
-  if (lastId) recallById(lastId);
+if (lastId) recallById(lastId);
 }
-
 function recallById(id) {
-  var s = sales.find(function(x) { return x.id === id; });
+var s = sales.find(function(x) { return x.id === id; });
 var u = utang.find(function(x) { return x.id === id; });
 if (!s && !u) return;
 if (!confirm('Recall sale ' + id + '? This removes it from Reports, restores stock, and puts items back in Cart.')) return;
@@ -370,7 +346,12 @@ if (it) it.stock = Number(it.stock) + Number(c.qty);
 });
 cart = JSON.parse(JSON.stringify(s.items));
 }
-if (lastId === id) { lastId = null; document.getElementById('recBtn').style.display = 'none'; }
+if (lastId === id) {
+lastId = null;
+document.getElementById('recBtn').style.display = 'none';
+var pb = document.getElementById('prtBtn');
+if (pb) pb.style.display = 'none';
+}
 saveLocal();
 pushCloud();
 renderQuick();
@@ -526,12 +507,12 @@ r.insertCell(1).textContent = s.items ? s.items.map(function(i) { return i.qty +
 r.insertCell(2).textContent = s.mode + (s.customer ? ' - ' + s.customer : '');
 r.insertCell(3).textContent = '₱' + Number(s.total).toFixed(2);
 var ac = r.insertCell(4);
-      var bp = document.createElement('button');
-    bp.textContent = 'Print';
-    bp.style.padding = '4px 8px';
-    bp.style.marginRight = '4px';
-    bp.onclick = function() { printReceipt(s.id); };
-    ac.appendChild(bp);
+var bp = document.createElement('button');
+bp.textContent = 'Print';
+bp.style.padding = '4px 8px';
+bp.style.marginRight = '4px';
+bp.onclick = function() { printReceipt(s.id); };
+ac.appendChild(bp);
 if (String(s.id).indexOf('OR-') === 0) {
 var br = document.createElement('button');
 br.className = 'yellow';
@@ -546,8 +527,6 @@ be.textContent = 'Edit';
 be.style.padding = '4px 8px';
 be.onclick = function() { editUtangPayment(s.id); };
 ac.appendChild(be);
-} else {
-ac.textContent = '-';
 }
 });
 var ub = document.getElementById('utangBody');
