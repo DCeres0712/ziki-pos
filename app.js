@@ -10,8 +10,35 @@ var inventory = JSON.parse(localStorage.getItem('ziki_inv')) || defaultInv;
 var sales = JSON.parse(localStorage.getItem('ziki_sales')) || new Array();
 var utang = JSON.parse(localStorage.getItem('ziki_utang')) || new Array();
 var expenses = JSON.parse(localStorage.getItem('ziki_exp')) || new Array();
+var adminPin = localStorage.getItem('ziki_pin') || '1234';
+var isUnlocked = false;
+var showLowOnly = false;
 var cart = new Array();
 var lastId = null;
+
+function changePin() {
+  var cur = prompt('Enter current 4-digit PIN:');
+  if (cur !== adminPin) { alert('Incorrect PIN!'); return; }
+  var next = prompt('Enter new 4-digit PIN:');
+  if (!next || next.trim().length < 4) { alert('PIN must be at least 4 digits.'); return; }
+  adminPin = next.trim();
+  localStorage.setItem('ziki_pin', adminPin);
+  alert('Admin PIN updated successfully!');
+}
+
+function lockAdmin() {
+  isUnlocked = false;
+  showTab('pos', document.getElementById('tPos'));
+  alert('Admin tabs locked.');
+}
+
+function toggleLowStock() {
+  showLowOnly = !showLowOnly;
+  var btn = document.getElementById('lowFilterBtn');
+  btn.textContent = showLowOnly ? 'Show All Items' : 'Show Low Stock Only';
+  btn.className = showLowOnly ? 'red' : 'yellow';
+  renderInv();
+}
 
 function printReceipt(id) {
   var s = sales.find(function(x) { return x.id === id; });
@@ -157,6 +184,15 @@ function prune90Days() {
 }
 
 function showTab(id, btn) {
+  if (id !== 'pos' && !isUnlocked) {
+    var entered = prompt('Enter Admin PIN (Default: 1234):');
+    if (entered !== adminPin) {
+      if (entered !== null) alert('Incorrect PIN!');
+      return;
+    }
+    isUnlocked = true;
+  }
+
   document.querySelectorAll('.sec').forEach(function(s) { s.classList.remove('active'); });
   document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
   document.getElementById(id).classList.add('active');
@@ -245,27 +281,25 @@ function renderCart() {
     var qc = r.insertCell(2);
     var b1 = document.createElement('button'); b1.textContent = '-'; b1.style.padding = '2px 8px'; b1.onclick = function() { modQty(idx, -1); };
     var sp = document.createElement('span'); sp.textContent = ' ' + c.qty + ' ';
-    var b2 = document.createElement('button'); b2.textContent = '+'; b2.style.padding = '2px 8px'; b2.onclick = function() { modQty(idx, 1); };
-    qc.appendChild(b1); qc.appendChild(sp); qc.appendChild(b2);
-    r.insertCell(3).textContent = '₱' + sub.toFixed(2);
-    var dc = r.insertCell(4);
-    var bd = document.createElement('button'); bd.className = 'red'; bd.textContent = 'X'; bd.style.padding = '4px 8px'; bd.onclick = function() { modQty(idx, -999); };
-    dc.appendChild(bd);
-  });
-  document.getElementById('totLbl').textContent = 'TOTAL: ₱' + tot.toFixed(2);
-  calcChg();
+var b2 = document.createElement('button'); b2.textContent = '+'; b2.style.padding = '2px 8px'; b2.onclick = function() { modQty(idx, 1); };
+qc.appendChild(b1); qc.appendChild(sp); qc.appendChild(b2);
+r.insertCell(3).textContent = '₱' + sub.toFixed(2);
+var dc = r.insertCell(4);
+var bd = document.createElement('button'); bd.className = 'red'; bd.textContent = 'X'; bd.style.padding = '4px 8px'; bd.onclick = function() { modQty(idx, -999); };
+dc.appendChild(bd);
+});
+document.getElementById('totLbl').textContent = 'TOTAL: ₱' + tot.toFixed(2);
+calcChg();
 }
-
 function togPay() {
-  var m = document.getElementById('payMode').value;
-  document.getElementById('cashIn').placeholder = (m === 'Utang') ? 'Downpayment (Optional)' : 'Cash Paid';
-  document.getElementById('chgLbl').style.display = (m === 'Cash') ? 'block' : 'none';
-  document.getElementById('custIn').style.display = (m !== 'Cash') ? 'block' : 'none';
+var m = document.getElementById('payMode').value;
+document.getElementById('cashIn').placeholder = (m === 'Utang') ? 'Downpayment (Optional)' : 'Cash Paid';
+document.getElementById('chgLbl').style.display = (m === 'Cash') ? 'block' : 'none';
+document.getElementById('custIn').style.display = (m !== 'Cash') ? 'block' : 'none';
 }
-
 function calcChg() {
-  var tot = cart.reduce(function(s, c) { return s + (c.price * c.qty); }, 0);
-  var cash = parseFloat(document.getElementById('cashIn').value) || 0;
+var tot = cart.reduce(function(s, c) { return s + (c.price * c.qty); }, 0);
+var cash = parseFloat(document.getElementById('cashIn').value) || 0;
 var lbl = document.getElementById('chgLbl');
 if (cash === 0) lbl.textContent = 'CHANGE: ₱0.00';
 else if (cash < tot) lbl.textContent = 'SHORT: ₱' + (tot - cash).toFixed(2);
@@ -512,17 +546,30 @@ alert('Saved!');
 }
 function renderInv() {
 var tb = document.getElementById('invBody');
+var searchEl = document.getElementById('invSearch');
+var q = searchEl ? searchEl.value.trim().toLowerCase() : '';
 tb.innerHTML = '';
 var cap = 0;
 inventory.forEach(function(it) {
+cap += (Number(it.cost) * Number(it.stock));
+});
+document.getElementById('capLbl').textContent = '₱' + cap.toFixed(2);
+inventory.filter(function(it) {
+var isLow = Number(it.stock) <= Number(it.min || 5);
+if (showLowOnly && !isLow) return false;
+if (q && String(it.name).toLowerCase().indexOf(q) === -1 && String(it.code).toLowerCase().indexOf(q) === -1) return false;
+return true;
+}).forEach(function(it) {
 var c = Number(it.cost) * Number(it.stock);
-cap += c;
+var isLow = Number(it.stock) <= Number(it.min || 5);
 var r = tb.insertRow();
 r.insertCell(0).textContent = it.code;
 r.insertCell(1).textContent = it.name;
 r.insertCell(2).textContent = '₱' + Number(it.cost).toFixed(2);
 r.insertCell(3).textContent = '₱' + Number(it.price).toFixed(2);
-r.insertCell(4).textContent = it.stock;
+var sc = r.insertCell(4);
+sc.textContent = isLow ? it.stock + ' (Low)' : it.stock;
+if (isLow) { sc.style.color = '#d93025'; sc.style.fontWeight = 'bold'; }
 r.insertCell(5).textContent = '₱' + c.toFixed(2);
 var ac = r.insertCell(6);
 var be = document.createElement('button'); be.className = 'yellow'; be.textContent = 'Edit'; be.style.padding = '4px 8px'; be.style.marginRight = '4px';
@@ -544,13 +591,13 @@ saveLocal(); pushCloud(); renderInv(); renderQuick();
 };
 ac.appendChild(be); ac.appendChild(bd);
 });
-document.getElementById('capLbl').textContent = '₱' + cap.toFixed(2);
 }
 function renderRep() {
 var rng = document.getElementById('repRange').value;
 var d = todayStr();
 var m = monthStr();
 var sTot = 0, cTot = 0, pTot = 0, eTot = 0, uTot = 0;
+var itemStats = {};
 var hb = document.getElementById('histBody');
 hb.innerHTML = '';
 sales.filter(function(s) {
@@ -561,6 +608,16 @@ return true;
 sTot += Number(s.total);
 cTot += Number(s.cost || 0);
 pTot += Number(s.profit || 0);
+if (s.items && String(s.id).indexOf('OR-') === 0) {
+s.items.forEach(function(it) {
+if (!itemStats[it.name]) {
+itemStats[it.name] = { name: it.name, qty: 0, rev: 0, prof: 0 };
+}
+itemStats[it.name].qty += Number(it.qty);
+itemStats[it.name].rev += (Number(it.price) * Number(it.qty));
+itemStats[it.name].prof += ((Number(it.price) - Number(it.cost || 0)) * Number(it.qty));
+});
+}
 var r = hb.insertRow();
 r.insertCell(0).textContent = s.date + ' (' + s.id + ')';
 r.insertCell(1).textContent = s.items ? s.items.map(function(i) { return i.qty + 'x ' + i.name; }).join(', ') : '-';
@@ -589,6 +646,22 @@ be.onclick = function() { editUtangPayment(s.id); };
 ac.appendChild(be);
 }
 });
+// Render Top 5 Best-Selling Items
+var topBody = document.getElementById('topBody');
+if (topBody) {
+topBody.innerHTML = '';
+var sortedItems = Object.keys(itemStats).map(function(k) { return itemStats[k]; }).sort(function(a, b) {
+return b.qty - a.qty;
+}).slice(0, 5);
+sortedItems.forEach(function(it, idx) {
+var r = topBody.insertRow();
+r.insertCell(0).textContent = '#' + (idx + 1);
+r.insertCell(1).textContent = it.name;
+r.insertCell(2).textContent = it.qty;
+r.insertCell(3).textContent = '₱' + it.rev.toFixed(2);
+r.insertCell(4).textContent = '₱' + it.prof.toFixed(2);
+});
+}
 expenses.filter(function(ex) {
 if (rng === 'today') return ex.date === d;
 if (rng === 'month') return String(ex.date).slice(0, 7) === m;
