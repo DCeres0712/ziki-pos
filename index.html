@@ -20,6 +20,7 @@
   .green { background: #188038; width: 100%; }
   .red { background: #d93025; }
   .yellow { background: #f29900; color: #000; }
+  .dark { background: #444; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
   .qbtn { background: #e8f0fe; color: #1967d2; }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
@@ -72,7 +73,10 @@
 
   <!-- TAB 2: INVENTORY -->
   <div id="inv" class="sec">
-    <div class="card"><strong>Total Capital: <span id="capLbl">₱0.00</span></strong></div>
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+      <strong>Total Capital: <span id="capLbl">₱0.00</span></strong>
+      <button id="lowFilterBtn" class="yellow" style="padding:6px 10px;" onclick="toggleLowStock()">Show Low Stock Only</button>
+    </div>
     <div class="card">
       <div class="row"><input id="iCode" placeholder="Code"><input id="iName" placeholder="Name"></div>
       <div class="row"><input type="number" id="iCost" placeholder="Cost"><input type="number" id="iPrice" placeholder="Price"></div>
@@ -80,6 +84,7 @@
       <div class="row"><label><input type="checkbox" id="iQuick"> Quick-Pick</label><button onclick="saveProd()">Save</button></div>
     </div>
     <div class="card">
+      <div class="row"><input id="invSearch" placeholder="Search inventory by name or code..." oninput="renderInv()"></div>
       <table><thead><tr><th>Code</th><th>Item</th><th>Cost</th><th>Price</th><th>Stock</th><th>Total Cost</th><th>Action</th></tr></thead><tbody id="invBody"></tbody></table>
     </div>
   </div>
@@ -119,6 +124,8 @@
           <option value="90" selected>Last 90 Days</option>
         </select>
         <button onclick="syncCloud()">Sync Now</button>
+        <button class="dark" onclick="changePin()">Change PIN</button>
+        <button class="red" onclick="lockAdmin()">Lock</button>
       </div>
       <div style="line-height:1.7;">
         Sales: <strong id="sSales">₱0.00</strong> | Cost Sold: <strong id="sCost">₱0.00</strong> | Gross Profit: <strong id="sProf">₱0.00</strong><br>
@@ -126,6 +133,12 @@
         Unpaid Utang Balance: <strong id="sUtang" style="color:red;">₱0.00</strong>
       </div>
     </div>
+
+    <div class="card">
+      <h4 style="margin-top:0;">Top-Selling Products</h4>
+      <table><thead><tr><th>Rank</th><th>Item</th><th>Qty Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="topBody"></tbody></table>
+    </div>
+
     <div class="card">
       <h4>Sales History (90 Days)</h4>
       <table><thead><tr><th>Date/ID</th><th>Items</th><th>Mode</th><th>Total</th><th>Action</th></tr></thead><tbody id="histBody"></tbody></table>
@@ -137,6 +150,6 @@
   </div>
 </div>
 <div id="recArea"></div>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
