@@ -107,15 +107,10 @@ function pushCloud() {
 
 function syncCloud() {
   document.getElementById('syncStatus').textContent = '(Loading...)';
-  fetch(CLOUD_URL, {
-    method: 'GET',
-    redirect: 'follow'
-  })
-    .then(function(r) {
-      if (!r.ok) throw new Error('Network error');
-      return r.json();
-    })
-    .then(function(d) {
+  fetch(CLOUD_URL)
+    .then(function(r) { return r.text(); })
+    .then(function(txt) {
+      var d = JSON.parse(txt);
       if (d.inventory && d.inventory.length > 0) inventory = d.inventory;
       if (d.sales) {
         sales = d.sales.map(function(s) {
@@ -123,6 +118,23 @@ function syncCloud() {
           return s;
         });
       }
+      if (d.utang) {
+        utang = d.utang.map(function(u) {
+          if (u.date && String(u.date).indexOf('T') !== -1) u.date = String(u.date).slice(0, 10);
+          if (u.paidDate && String(u.paidDate).indexOf('T') !== -1) u.paidDate = String(u.paidDate).slice(0, 10);
+          return u;
+        });
+      }
+      prune90Days();
+      saveLocal();
+      renderQuick();
+      renderInv();
+      renderRep();
+      document.getElementById('syncStatus').textContent = '(Synced)';
+    }).catch(function(err) {
+      document.getElementById('syncStatus').textContent = '(Err: ' + err.message + ')';
+    });
+}
       if (d.utang) {
         utang = d.utang.map(function(u) {
           if (u.date && String(u.date).indexOf('T') !== -1) u.date = String(u.date).slice(0, 10);
