@@ -4,22 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ZIKI Store POS</title>
-<style>:
-    #recArea { display: none; }
-  @media print {
-    body * { visibility: hidden; }
-    #recArea, #recArea * { visibility: visible; }
-    #recArea { display: block; position: absolute; left: 0; top: 0; width: 58mm; font-family: 'Courier New', monospace; font-size: 12px; color: #000; }
-    .r-c { text-align: center; }
-    .r-b { font-weight: bold; }
-    .r-line { border-top: 1px dashed #000; margin: 4px 0; }
-    .r-row { display: flex; justify-content: space-between; }
-  }
+<style>
   body { font-family: Arial; margin: 0; background: #f4f6f8; }
   header { background: #1a73e8; color: #ffffff; padding: 14px; text-align: center; font-weight: bold; }
-.tabs { display: flex; background: #ffffff; }
-.tab-btn { flex: 1; padding: 12px; border: none; background: none; font-weight: bold; color: #333333 !important; }
-.tab-btn.active { color: #1a73e8 !important; border-bottom: 3px solid #1a73e8; }
+  .tabs { display: flex; background: #ffffff; }
+  .tab-btn { flex: 1; padding: 12px 4px; border: none; background: none; font-weight: bold; font-size: 0.9rem; color: #333333 !important; cursor: pointer; }
+  .tab-btn.active { color: #1a73e8 !important; border-bottom: 3px solid #1a73e8; }
   .box { max-width: 800px; margin: 15px auto; padding: 0 12px; }
   .sec { display: none; }
   .sec.active { display: block; }
@@ -32,8 +22,18 @@
   .yellow { background: #f29900; color: #000; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
   .qbtn { background: #e8f0fe; color: #1967d2; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 8px; border-bottom: 1px solid #eee; text-align: left; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid #eee; text-align: left; }
+  #recArea { display: none; }
+  @media print {
+    body * { visibility: hidden; }
+    #recArea, #recArea * { visibility: visible; }
+    #recArea { display: block; position: absolute; left: 0; top: 0; width: 58mm; font-family: 'Courier New', monospace; font-size: 12px; color: #000; }
+    .r-c { text-align: center; }
+    .r-b { font-weight: bold; }
+    .r-line { border-top: 1px dashed #000; margin: 4px 0; }
+    .r-row { display: flex; justify-content: space-between; }
+  }
 </style>
 </head>
 <body>
@@ -41,9 +41,11 @@
 <div class="tabs">
   <button id="tPos" class="tab-btn active" onclick="showTab('pos',this)">POS</button>
   <button id="tInv" class="tab-btn" onclick="showTab('inv',this)">Inventory</button>
+  <button id="tExp" class="tab-btn" onclick="showTab('exp',this)">Expenses</button>
   <button id="tRep" class="tab-btn" onclick="showTab('rep',this)">Reports & Utang</button>
 </div>
 <div class="box">
+  <!-- TAB 1: POS -->
   <div id="pos" class="sec active">
     <div class="card">
       <div class="row">
@@ -57,16 +59,18 @@
       <table><thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr></thead><tbody id="cartBody"></tbody></table>
       <h3 id="totLbl">TOTAL: ₱0.00</h3>
       <div class="row">
-       <select id="payMode" onchange="togPay()"><option value="Cash">Cash</option><option value="GCash">GCash</option><option value="Utang">Utang</option></select>
-<input type="number" id="cashIn" placeholder="Cash / Downpayment" oninput="calcChg()">
-<input id="custIn" placeholder="Customer Name" style="display:none;">
+        <select id="payMode" onchange="togPay()"><option value="Cash">Cash</option><option value="GCash">GCash</option><option value="Utang">Utang</option></select>
+        <input type="number" id="cashIn" placeholder="Cash Paid" oninput="calcChg()">
+        <input id="custIn" placeholder="Customer Name" style="display:none;">
       </div>
       <div id="chgLbl" style="font-weight:bold; margin-bottom:10px;">CHANGE: ₱0.00</div>
       <button class="green" onclick="doneSale()">Complete Sale</button>
-            <button id="prtBtn" style="width:100%; margin-top:8px; display:none;" onclick="printLast()">Print Last Receipt (58mm)</button>
+      <button id="prtBtn" style="width:100%; margin-top:8px; display:none;" onclick="printLast()">Print Last Receipt (58mm)</button>
       <button id="recBtn" class="yellow" style="width:100%; margin-top:8px; display:none;" onclick="recallLast()">Recall Last Sale</button>
     </div>
   </div>
+
+  <!-- TAB 2: INVENTORY -->
   <div id="inv" class="sec">
     <div class="card"><strong>Total Capital: <span id="capLbl">₱0.00</span></strong></div>
     <div class="card">
@@ -79,6 +83,33 @@
       <table><thead><tr><th>Code</th><th>Item</th><th>Cost</th><th>Price</th><th>Stock</th><th>Total Cost</th><th>Action</th></tr></thead><tbody id="invBody"></tbody></table>
     </div>
   </div>
+
+  <!-- TAB 3: EXPENSES -->
+  <div id="exp" class="sec">
+    <div class="card">
+      <h4 style="margin-top:0;">Record Store Expense</h4>
+      <div class="row">
+        <select id="eCat">
+          <option value="Plastic / Supplies">Plastic / Supplies</option>
+          <option value="Delivery / Fare">Delivery / Fare</option>
+          <option value="Electricity / Water">Electricity / Water</option>
+          <option value="Ice / Packaging">Ice / Packaging</option>
+          <option value="Other Expense">Other Expense</option>
+        </select>
+        <input id="eDesc" placeholder="Description (e.g. Plastic sando bag)">
+      </div>
+      <div class="row">
+        <input type="number" id="eAmt" placeholder="Amount Spent (₱)">
+        <button class="red" onclick="addExpense()">Save Expense</button>
+      </div>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0;">Expense History (90 Days)</h4>
+      <table><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Action</th></tr></thead><tbody id="expBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- TAB 4: REPORTS & UTANG -->
   <div id="rep" class="sec">
     <div class="card">
       <div class="row">
@@ -89,7 +120,11 @@
         </select>
         <button onclick="syncCloud()">Sync Now</button>
       </div>
-      <div>Sales: <strong id="sSales">₱0.00</strong> | Cost: <strong id="sCost">₱0.00</strong> | Profit: <strong id="sProf">₱0.00</strong> | Unpaid Utang: <strong id="sUtang" style="color:red;">₱0.00</strong></div>
+      <div style="line-height:1.7;">
+        Sales: <strong id="sSales">₱0.00</strong> | Cost Sold: <strong id="sCost">₱0.00</strong> | Gross Profit: <strong id="sProf">₱0.00</strong><br>
+        Store Expenses: <strong id="sExp" style="color:#d93025;">₱0.00</strong> | <strong>Take-Home Net Income: <span id="sNet" style="color:#188038;">₱0.00</span></strong><br>
+        Unpaid Utang Balance: <strong id="sUtang" style="color:red;">₱0.00</strong>
+      </div>
     </div>
     <div class="card">
       <h4>Sales History (90 Days)</h4>
@@ -102,6 +137,6 @@
   </div>
 </div>
 <div id="recArea"></div>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
